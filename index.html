@@ -95,15 +95,30 @@ window.addEventListener('resize',resize);resize();
 var tilt={x:0,y:0},target={x:0,y:0},gyro=false,g0=null,b0=null;
 function onOri(e){
   if(e.gamma==null||e.beta==null)return;
-  if(!gyro){gyro=true;btn.style.display='none';hint.textContent='Tilt to pour the glass around.';setTimeout(function(){hint.style.opacity=0},3500)}
+  if(!gyro){gyro=true;btn.style.display='none';hint.textContent='Tilt to pour the glass. Shake or swing your phone to make it slosh.';setTimeout(function(){hint.style.opacity=0},3500)}
   if(g0===null){g0=e.gamma;b0=Math.min(Math.max(e.beta,20),70)}
   var ox=window.screen&&screen.orientation?screen.orientation.angle:0,gx=e.gamma-g0,by=e.beta-b0;
   var x=gx,y=by;if(ox===90){x=by;y=-gx}else if(ox===270||ox===-90){x=-by;y=gx}else if(ox===180){x=-gx;y=-by}
   target.x=Math.max(-1,Math.min(1,x/28));target.y=Math.max(-1,Math.min(1,y/28));
 }
-function listen(){window.addEventListener('deviceorientation',onOri)}
+var mo={x:0,y:0},lp={x:0,y:0,on:false};
+function onMot(e){
+  var a=e.acceleration,ax,ay;
+  if(a&&a.x!=null&&a.y!=null){ax=a.x;ay=a.y}
+  else{
+    var g=e.accelerationIncludingGravity;if(!g||g.x==null)return;
+    if(!lp.on){lp.x=g.x;lp.y=g.y;lp.on=true}
+    lp.x+=(g.x-lp.x)*.08;lp.y+=(g.y-lp.y)*.08;ax=g.x-lp.x;ay=g.y-lp.y;
+  }
+  var an=window.screen&&screen.orientation?screen.orientation.angle:0,sx,sy;
+  if(an===90){sx=ay;sy=ax}else if(an===270||an===-90){sx=-ay;sy=-ax}else if(an===180){sx=-ax;sy=ay}else{sx=ax;sy=-ay}
+  var cx=Math.max(-30,Math.min(30,-sx)),cy=Math.max(-30,Math.min(30,-sy));
+  mo.x+=(cx-mo.x)*.5;mo.y+=(cy-mo.y)*.5;
+}
+function listen(){window.addEventListener('deviceorientation',onOri);window.addEventListener('devicemotion',onMot)}
 btn.addEventListener('click',function(){
   if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){DeviceMotionEvent.requestPermission().catch(function(){})}
     DeviceOrientationEvent.requestPermission().then(function(s){
       if(s==='granted'){g0=null;listen();setTimeout(function(){if(!gyro){hint.textContent='No sensor data. Open this link in Safari or Chrome instead of inside the Claude app.';btn.style.display='none'}},1500)}else{hint.textContent='Motion access was denied or blocked here. Open this link in Safari or Chrome, or drag to move the glass.';btn.style.display='none'}
     }).catch(function(){hint.textContent='Motion sensor is blocked here. Open this link in Safari or Chrome, or drag to move the glass.';btn.style.display='none'});
@@ -120,7 +135,7 @@ function frame(now){
   var dt=Math.min((now-last)/1000,.033);last=now;T+=dt;
   tilt.x+=(target.x-tilt.x)*.18;tilt.y+=(target.y-tilt.y)*.18;
   var cw=window.innerWidth,ch=window.innerHeight,G=2600*sc;
-  var m=bl[0];
+  var m=bl[0];var kx=mo.x*400*sc*dt,ky=mo.y*400*sc*dt;for(var z=0;z<3;z++){bl[z].vx+=kx;bl[z].vy+=ky}mo.x*=Math.pow(.05,dt);mo.y*=Math.pow(.05,dt);
   m.vx+=tilt.x*G*dt;m.vy+=tilt.y*G*dt;
   for(var i=0;i<3;i++){
     var o=bl[i];
