@@ -19,7 +19,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="ui"><button id="btn">Enable motion sensor</button><div id="hint">Tilt your phone. On desktop, move the pointer.</div></div>
+<div id="ui"><button id="btn">Enable motion sensor</button><div id="hint">Tilt your phone. On desktop, move the pointer.</div><div id="dbg" style="font-size:12px;opacity:.6"></div></div>
 <script>
 (function(){
 var cv=document.getElementById('c'),gl=cv.getContext('webgl',{antialias:false,alpha:false});
@@ -101,7 +101,7 @@ function onOri(e){
   var x=gx,y=by;if(ox===90){x=by;y=-gx}else if(ox===270||ox===-90){x=-by;y=gx}else if(ox===180){x=-gx;y=-by}
   target.x=Math.max(-1,Math.min(1,x/28));target.y=Math.max(-1,Math.min(1,y/28));
 }
-var mo={x:0,y:0},lp={x:0,y:0,on:false};
+var mo={x:0,y:0},lp={x:0,y:0,on:false},mdev=false,ptx=0,pty=0;
 function onMot(e){
   var a=e.acceleration,ax,ay;
   if(a&&a.x!=null&&a.y!=null){ax=a.x;ay=a.y}
@@ -112,7 +112,7 @@ function onMot(e){
   }
   var an=window.screen&&screen.orientation?screen.orientation.angle:0,sx,sy;
   if(an===90){sx=ay;sy=ax}else if(an===270||an===-90){sx=-ay;sy=-ax}else if(an===180){sx=-ax;sy=ay}else{sx=ax;sy=-ay}
-  var cx=Math.max(-30,Math.min(30,-sx)),cy=Math.max(-30,Math.min(30,-sy));
+  mdev=true;var cx=Math.max(-30,Math.min(30,-sx)),cy=Math.max(-30,Math.min(30,-sy));
   mo.x+=(cx-mo.x)*.5;mo.y+=(cy-mo.y)*.5;
 }
 function listen(){window.addEventListener('deviceorientation',onOri);window.addEventListener('devicemotion',onMot)}
@@ -131,11 +131,12 @@ function pt(e){if(gyro)return;target.x=(e.clientX/window.innerWidth-.5)*2;target
 window.addEventListener('pointermove',pt);window.addEventListener('pointerdown',pt);
 
 var last=performance.now(),T=0;
+setInterval(function(){document.getElementById('dbg').textContent='tilt sensor: '+(gyro?'on':'no data')+' · motion sensor: '+(mdev?'on':'no data (using tilt speed instead)')},300);
 function frame(now){
   var dt=Math.min((now-last)/1000,.033);last=now;T+=dt;
   tilt.x+=(target.x-tilt.x)*.18;tilt.y+=(target.y-tilt.y)*.18;
   var cw=window.innerWidth,ch=window.innerHeight,G=2600*sc;
-  var m=bl[0];var kx=mo.x*400*sc*dt,ky=mo.y*400*sc*dt;for(var z=0;z<3;z++){bl[z].vx+=kx;bl[z].vy+=ky}mo.x*=Math.pow(.05,dt);mo.y*=Math.pow(.05,dt);
+  var m=bl[0];if(!mdev){var ix=(target.x-ptx)*2500*sc,iy=(target.y-pty)*2500*sc;for(var q=0;q<3;q++){bl[q].vx+=ix;bl[q].vy+=iy}}ptx=target.x;pty=target.y;var kx=mo.x*1000*sc*dt,ky=mo.y*1000*sc*dt;for(var z=0;z<3;z++){bl[z].vx+=kx;bl[z].vy+=ky}mo.x*=Math.pow(.05,dt);mo.y*=Math.pow(.05,dt);
   m.vx+=tilt.x*G*dt;m.vy+=tilt.y*G*dt;
   for(var i=0;i<3;i++){
     var o=bl[i];
